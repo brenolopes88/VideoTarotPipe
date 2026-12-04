@@ -1,38 +1,39 @@
-# Oráculo — Pipeline de Roteiro, Voz e Vídeo
+# Oráculo — Script, Voice, and Video Pipeline
 
-Aplicação local em **Python** e **Streamlit** para geração de roteiros, síntese de voz e renderização de vídeos verticais curtos (`1080x1920`) com foco em Tarot e I Ching[cite: 8, 9, 16].
+A local **Python** and **Streamlit** application for generating scripts, synthesizing speech, and rendering short vertical videos (`1080x1920`) focused on Tarot and I Ching.
 
-## Visão Geral e Arquitetura
+## Overview and Architecture
 
-O fluxo principal é orquestrado localmente via Streamlit em `studio/app_2.py`, com estado de filas em `studio/fila_state.py` (`st.session_state`)[cite: 8]:
+The main flow is orchestrated locally through Streamlit in `studio/app_2.py`, with queue state kept in `studio/fila_state.py` (`st.session_state`):
 
-- **Geração de roteiros (`gerador_gemini.py`):** integra com a API do Google Gemini (`google-genai`) retornando JSON estruturado (`id`, `roteiro`, `legenda` e `lente` opcional em Tarot) a partir das bases em `inputs/tarot_knowledge.json` ou `inputs/iching_knowledge.json`[cite: 8].
-- **Síntese de voz (`scripts/voz.py` e `scripts/audio_fx.py`):** gera áudio `.wav` com Coqui TTS / XTTS v2 (`tts_models/multilingual/multi-dataset/xtts_v2`), usando bancos de referência em `inputs/voz/`, segmentação/pausas em `scripts/utils.py` e parâmetros de temperatura e velocidade[cite: 8, 9].
-- **Montagem e renderização de vídeo (`scripts/video_v2.py`):** compõe cenas verticais `1080x1920` (30 FPS, H.264/AAC) com fundos de `inputs/videos_fundo/`, cartas de `inputs/cartas/`, trilha opcional de `inputs/audio_assets/`, legendas queimadas via Whisper (`small`) e limpeza da pasta `temp/` ao final de cada receita[cite: 8].
+- **Script generation (`gerador_gemini.py`):** integrates with the Google Gemini API (`google-genai`) and returns structured JSON (`id`, `roteiro`, `legenda`, and an optional `lente` for Tarot) based on the knowledge bases in `inputs/tarot_knowledge.json` or `inputs/iching_knowledge.json`.
+- **Speech synthesis (`scripts/voz.py` and `scripts/audio_fx.py`):** generates `.wav` audio with Coqui TTS / XTTS v2 (`tts_models/multilingual/multi-dataset/xtts_v2`), using reference voice banks in `inputs/voz/`, segmentation and pauses in `scripts/utils.py`, and temperature and speed parameters.
+- **Video assembly and rendering (`scripts/video_v2.py`):** composes vertical `1080x1920` scenes (30 FPS, H.264/AAC) with backgrounds from `inputs/videos_fundo/`, cards from `inputs/cartas/`, an optional soundtrack from `inputs/audio_assets/`, subtitles burned in via Whisper (`small`), and cleanup of the `temp/` folder at the end of each recipe.
 
-> **Nota sobre o workspace:** O ecossistema da operação também contempla módulos independentes para carrosséis (`oraculo_carrossel/`) e acompanhamento de experimentos (`Tracker/oraculo_tracker/`), sem compartilhamento direto de ambientes ou bancos entre eles[cite: 16].
+> **Workspace note:** The wider operation also includes independent modules for carousels (`oraculo_carrossel/`) and experiment tracking (`Tracker/oraculo_tracker/`), which share no environments or databases with each other.
 
-## Tipos Suportados e Filas
+## Supported Types and Queues
 
-Na grade de geração em lote (`studio/app_2.py`), os tipos disponíveis incluem[cite: 8]:
-- **Tarot:** `MANHA` (1 carta, 6 blocos), `NOITE` (2 cartas, 8 blocos), `ROMANTICA` (1 carta, 6 blocos), `FINANCAS` (1 carta, 6 blocos) e `ELEMENTOS` (1 carta, 6 blocos, exigindo elemento `Fogo`, `Terra`, `Ar` ou `Água`)[cite: 8].
-- **I Ching:** `ICHING` (1 hexagrama de `inputs/iching_knowledge.json`, 6 blocos, com suporte a flag de linha mutante)[cite: 8].
+In the batch generation grid (`studio/app_2.py`), the available types include:
 
-O processamento ocorre em três filas sequenciais ao iniciar a produção:
-1. `fila_roteiros` -> salva `<projeto>.json` e `legenda.txt` em `projects/<DD-MM-{sufixo}>/`[cite: 8].
-2. `fila_vozes` -> gera o `.wav` na pasta do projeto a partir do roteiro e do banco de voz selecionado[cite: 8].
-3. `fila_receitas` -> monta e exporta o `.mp4` em `projects/<nome_projeto>/morning_review/` (com incrementos `_01`, `_02` se já existir)[cite: 8].
+- **Tarot:** `MANHA` (1 card, 6 blocks), `NOITE` (2 cards, 8 blocks), `ROMANTICA` (1 card, 6 blocks), `FINANCAS` (1 card, 6 blocks), and `ELEMENTOS` (1 card, 6 blocks, requiring an element: `Fogo`, `Terra`, `Ar`, or `Água`).
+- **I Ching:** `ICHING` (1 hexagram from `inputs/iching_knowledge.json`, 6 blocks, with support for a changing-line flag).
 
-## Como Executar
+Production runs through three sequential queues:
 
-Com o ambiente virtual do projeto ativo e `GEMINI_API_KEY` configurada no ambiente[cite: 8, 16]:
+1. `fila_roteiros` → saves `<project>.json` and `legenda.txt` in `projects/<DD-MM-{suffix}>/`.
+2. `fila_vozes` → generates the `.wav` in the project folder from the script and the selected voice bank.
+3. `fila_receitas` → assembles and exports the `.mp4` to `projects/<project_name>/morning_review/` (with `_01`, `_02` increments if the file already exists).
+
+## Usage
+
+With the project's virtual environment active and `GEMINI_API_KEY` set in the environment:
 
 ```powershell
 python -m streamlit run studio/app_2.py
-```[cite: 16]
+```
 
-## Limitações Atuais e Privacidade
+## Current Limitations and Privacy
 
-- A publicação e o agendamento nas redes sociais não fazem parte do fluxo automatizado do repositório (são feitos manualmente após a exportação)[cite: 8].
-- Em `ICHING`, a renderização de vídeo (`scripts/video_v2.py`) busca imagens `.jpg`, enquanto os hexagramas gerados por `scripts/gerar_hexagramas.py` são `.png`[cite: 8].
-- **Não versione** chaves de API, áudios/vídeos gerados em `projects/`, pastas temporárias ou arquivos locais de estado/cache no GitHub[cite: 8].
+- Publishing and scheduling to social networks are not part of the repository's automated flow (they are done manually after export).
+- For `ICHING`, video rendering (`scripts/video_v2.py`) looks for `.jpg` images, while the hexagrams generated by `scripts/gerar_hexagramas.py` are `.png`.
